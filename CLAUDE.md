@@ -17,7 +17,7 @@ delegation lock and the publish gate are shared house rules (skilletor bundle
 | Write/maintain POD | `www-hetzner-doc-writer` |
 | Commits, `Changes`, card → done, pre-release audit | `www-hetzner-release-manager` |
 
-The agents carry their knowledge via `briefing.skills` (see `.claude/agents/`); the main
+The agents carry their knowledge via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading those skills itself. Skill sources live under
 `.claude/skills/` — `www-hetzner-core` (this distribution), `getty-perl-moo`,
 `getty-perl-release-author-getty`, `perl-release-dist-ini`, `kanban-issues-karr-coordination`.
