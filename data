@@ -1,0 +1,21 @@
+---
+class: standard
+created: 2026-12-04T09:53:01Z
+id: 42
+priority: medium
+status: backlog
+tags:
+- storage
+- bug
+title: 'Storage Box API: send boolean fields as JSON true/false'
+updated: 2026-12-04T09:53:01Z
+---
+
+The Storage Box clients pass Perl 0/1 through verbatim for boolean fields, so the request body carries JSON numbers:
+
+- StorageBoxes: create (access_settings), update_access_settings, change_protection (delete)
+- Subaccounts: create (access_settings), update_access_settings
+
+t/storage_boxes.t and t/storage_box_subaccounts.t assert bodies like {delete => 1} and {ssh_enabled => 1}; under JSON::PP these encode as numbers. The Cloud Servers had the same shape and Hetzner answered invalid_input; Cloud::API::Servers now converts with _json_bool and documents that any Perl true/false, \1/\0 or JSON boolean is accepted.
+
+Done: every boolean field of the Storage Box and Subaccount calls goes out as JSON true/false (same helper and POD wording as Cloud::API::Servers), the tests assert JSON booleans on the wire, Changes entry.
