@@ -2,6 +2,7 @@
 use strict;
 use warnings;
 use Test::More;
+use JSON::MaybeXS ();
 use lib 't/lib';
 use Test::WWW::Hetzner::Mock;
 
@@ -51,9 +52,12 @@ subtest 'Storage boxes list, get, folders, entity data, and nullable values' => 
 
     my $box = $boxes->get(42);
     isa_ok($box, 'WWW::Hetzner::Storage::StorageBox');
+    # The fixture's false flags decode to the JSON backend's boolean objects:
+    # decode the expected one with the same backend.
+    my ($false) = @{ JSON::MaybeXS::decode_json('[false]') };
     is_deeply($box->access_settings, {
-        reachable_externally => 0, samba_enabled => 0, ssh_enabled => 0,
-        webdav_enabled => 0, zfs_enabled => 0,
+        reachable_externally => $false, samba_enabled => $false, ssh_enabled => $false,
+        webdav_enabled => $false, zfs_enabled => $false,
     }, 'access settings survive wrapping');
     is_deeply($boxes->folders(42), ['offsite-backup', 'photos'], 'folders returns an arrayref of strings');
     isa_ok($box->subaccounts, 'WWW::Hetzner::Storage::API::Subaccounts', 'Storage Box exposes nested subaccounts');

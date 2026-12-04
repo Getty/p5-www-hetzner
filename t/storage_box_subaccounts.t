@@ -2,6 +2,7 @@
 use strict;
 use warnings;
 use Test::More;
+use JSON::MaybeXS ();
 use lib 't/lib';
 use Test::WWW::Hetzner::Mock;
 
@@ -58,9 +59,12 @@ subtest 'Subaccounts use their Storage Box nested paths for CRUD' => sub {
     is(ref $list, 'ARRAY', 'subaccount list returns an arrayref');
     isa_ok($list->[0], 'WWW::Hetzner::Storage::Subaccount');
     is($list->[0]->home_directory, 'my_backups/host01.my.company', 'subaccount home directory');
+    # The fixture's flags decode to the JSON backend's boolean objects: decode
+    # the expected ones with the same backend.
+    my ($true, $false) = @{ JSON::MaybeXS::decode_json('[true,false]') };
     is_deeply($list->[0]->data->{access_settings}, {
-        samba_enabled => 0, ssh_enabled => 1, webdav_enabled => 0,
-        reachable_externally => 1, readonly => 0,
+        samba_enabled => $false, ssh_enabled => $true, webdav_enabled => $false,
+        reachable_externally => $true, readonly => $false,
     }, 'subaccount raw access settings remain available');
 
     my $subaccount = $subaccounts->get(42);

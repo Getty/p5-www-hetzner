@@ -2,6 +2,7 @@
 use strict;
 use warnings;
 use Test::More;
+use JSON::MaybeXS ();
 use lib 't/lib';
 
 use Test::WWW::Hetzner::Mock;
@@ -94,6 +95,11 @@ subtest 'server create maps CLI collections and public-net options' => sub {
         routes  => [
             'POST /servers' => sub {
                 my ($method, $path, %opts) = @_;
+                # The body is decoded JSON, so its flags are the backend's
+                # boolean objects: decode the expected ones with the same
+                # backend. The wire text pins that JSON booleans went out, not
+                # 1/0 (Cpanel::JSON::XS booleans compare equal to plain 1/0).
+                my ($true, $false) = @{ JSON::MaybeXS::decode_json('[true,false]') };
                 is_deeply(
                     $opts{body},
                     {
@@ -105,13 +111,17 @@ subtest 'server create maps CLI collections and public-net options' => sub {
                         firewalls          => [{ firewall => 300 }],
                         labels             => { env => 'prod' },
                         networks           => [100],
-                        public_net         => { enable_ipv4 => 0, ipv6 => 700 },
+                        public_net         => { enable_ipv4 => $false, ipv6 => 700 },
                         volumes            => [555],
                         placement_group    => 1300,
-                        start_after_create => 1,
+                        start_after_create => $true,
                     },
                     'server create sends the CLI option structure expected by the Cloud API',
                 );
+                like($opts{request}->content, qr/"start_after_create":true\b/,
+                    'start_after_create goes out as a JSON true');
+                like($opts{request}->content, qr/"enable_ipv4":false\b/,
+                    'enable_ipv4 goes out as a JSON false');
                 return load_fixture('servers_create');
             },
         ],
