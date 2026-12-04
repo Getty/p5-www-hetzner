@@ -1,0 +1,60 @@
+---
+claimed_at: 2026-12-04T10:12:01Z
+claimed_by: ct-1204
+class: standard
+completed: 2026-12-04T10:12:01Z
+created: 2026-12-04T09:02:04Z
+id: 41
+priority: high
+started: 2026-12-04T10:12:01Z
+status: done
+tags:
+- cpantesters
+- tests
+title: '0.102 CPAN Testers: the FAIL reports of WWW-Hetzner 0.102'
+updated: 2026-12-04T10:12:01Z
+---
+
+WWW-Hetzner 0.102 on CPAN Testers (2026-12-04): 70 FAIL, 48 PASS. The causes below are grouped by the first failing file and its first message; they are leads, not findings.
+
+Groups (count, first failing file :: first message; perl/OS):
+ 48x t/cli_cloud_identity.t :: at t/cli_cloud_identity.t line N.
+     5.14.4/freebsd, 5.16.3/freebsd, 5.18.4/linux, 5.20.2/freebsd, 5.22.4/linux, 5.24.2/linux, 5.24.3/linux(2), 5.24.4/linux(2), 5.26.0/linux, 5.26.1/linux(2), 5.26.2/linux, 5.26.3/freebsd, 5.26.3/linux, 5.28.3/openbsd, 5.30.1/solaris(2), 5.30.2/solaris(2), 5.30.3/linux(2), 5.30.3/solaris(2), 5.32.1/linu
+  2x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC entries checked: t/lib … … …/x86_64-linux /opt/perl-5.38.5/lib/site_perl/5.38.
+     5.38.5/linux(2)
+  2x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC entries checked: t/lib /opt/cpan/build/N/WWW-Hetzner-0.N-0/blib/lib /opt/cpan/
+     5.42.0/linux, 5.44.0/linux
+  2x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC entries checked: t/lib … … …/x86_64-linux /opt/perl-5.44.0/lib/site_perl/5.44.
+     5.44.0/linux(2)
+  1x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC contains: t/lib … … …/amd64-freebsd-ld /usr/perl5.30.3Dp/lib/site_perl/5.30.3 
+     5.30.3/freebsd
+  1x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC contains: t/lib /opt/cpan/build/N/WWW-Hetzner-0.N-0/blib/lib /opt/cpan/build/N
+     5.18.4/linux
+  1x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC entries checked: t/lib … … …/x86_64-linux-ld /opt/perl-5.40.5D/lib/site_perl/5
+     5.40.5/linux
+  1x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC entries checked: t/lib … … …/amd64-freebsd-ld /usr/perl5.38.5Dp/lib/site_perl/
+     5.38.5/freebsd
+  1x t/cli_cloud_server_actions.t :: at t/cli_cloud_server_actions.t line 99.
+     5.44.0/linux
+  1x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC contains: t/lib … … …/aarch64-linux /opt/perl-5.36.3/lib/site_perl/5.36.3 …/aa
+     5.36.3/linux
+  1x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC entries checked: t/lib … … …/aarch64-linux /opt/perl-5.40.0/lib/site_perl/5.40
+     5.40.0/linux
+  1x t/cli_cloud_identity.t :: Can't locate Data/Record.pm in @INC (you may need to install the Data::Record module) (@INC entries checked: t/lib … … …/amd64-freebsd-ld /usr/perl5.40.4Dp/lib/site_perl/
+     5.40.4/freebsd
+
+Coordinator's reading: Data::Record was missing from the cpanfile (now on main): confirm it covers those reports. The rest: t/cli_cloud_server_actions.t line 99 on 5.44 linux.
+
+Done: every cause either fixed here (test red before, green after) or shown to be fixed on main already (name the commit) or a genuine platform limit (skip with reason, only there). Full suite green.
+
+2026-12-04 09:33 WIP cause 1 (69 reports, Data::Record): read 205949ea (5.16.3 freebsd) and cfb0ded8 (5.44.0 linux) in full. All 69 fail only in the six CLI tests whose options use MooX::Options autosplit; MooX::Options loads Data::Record + Regexp::Common at run time and only recommends them. The 0.102 META listed neither (report prereq tables). Hiding Data::Record exactly via an @INC hook reproduces the same six files with the same test counts (26/3/3/6/1/6). Fixed on main by 8e29c9a (cpanfile requires both); dzil build META.json now carries Data::Record and Regexp::Common as runtime requires. Plan: add both to the runtime list in t/cpanfile.t as the regression guard 8e29c9a did not leave.
+
+2026-12-04 09:36 WIP cause 2 (1 report, 41d168de, 5.44.0 linux; read in full): t/cli_cloud_server_actions.t, t/storage_boxes.t and t/storage_box_subaccounts.t compared decoded JSON booleans against plain 1/0 with is_deeply. Only Cpanel::JSON::XS gives JSON::PP::Boolean a '""' overload, so Test::More unoverloads it to '1'/'0'; with JSON::XS (that smoker) or JSON::PP the boolean stays a ref and is_deeply reports a type mismatch. JSON::MaybeXS may legitimately pick either. Reproduced locally by hiding Cpanel::JSON::XS (falls back to JSON::PP): exactly these three files fail with the report's messages. lib is right (sends and passes through JSON booleans) -> test fix: expected values are JSON::MaybeXS::true/false. Green under both backends; with a lib copy that sends start_after_create as a number the corrected test goes red, the old one never could. No Changes entry (test-only). t/cpanfile.t guard for cause 1: red against the 0.102 cpanfile (Data::Record, Regexp::Common), green now.
+
+2026-12-04 09:36 Also found: the Storage Box API sends boolean fields as JSON numbers — StorageBoxes::update_access_settings / create access_settings, Subaccounts::update_access_settings / create access_settings and change_protection pass Perl 0/1 through verbatim (t/storage_boxes.t asserts {delete => 1}, {ssh_enabled => 1} …). The Cloud Servers had the same shape before k30/k31 and Hetzner rejected it with invalid_input. Not fixed here (out of scope).
+
+2026-12-04 09:36 Precision on the Also found above: change_protection is StorageBoxes::change_protection (delete flag); Subaccounts has no change_protection. Verified: under the JSON::PP backend t/storage_boxes.t and t/storage_box_subaccounts.t still match these bodies against plain 1/0, so the encoded JSON carries numbers there.
+
+2026-12-04 09:50 Done on branch ct-1204 (local, not pushed). Cause 1, Data::Record (69 reports): fixed on main by 8e29c9a; regression guard 608998e (t/cpanfile.t requires Data::Record + Regexp::Common; red against the 0.102 cpanfile, green now). Cause 2, is_deeply on decoded JSON booleans (1 report, 5.44 linux, JSON::XS backend): test fix f1de2c9, no lib change, no Changes entry. Full suite offline: 63 files, 596 tests PASS with Cpanel::JSON::XS and with JSON::PP (Cpanel hidden via @INC hook); only t/integration_cloud.t skipped (HETZNER_TEST_TOKEN unset, live run). Not run here: a JSON::XS backend (not installed on this host) — same JSON::PP::Boolean class without a stringify overload; the coordinator's bin/smoke covers it.
+
+2026-12-04 10:09 Rework per coordinator: f1de2c9 replaced by 4139768 (amended; branch ct-1204 is now 608998e, 4139768). JSON::MaybeXS::true/false exist only from JSON::MaybeXS 1.004000. cpanfile floor unchanged. The expected booleans now come from JSON::MaybeXS::decode_json('[true,false]'), the same backend as the code under test, following p5-www-forgejo a512be3. The CLI test also pins the wire text ("start_after_create":true, "enable_ipv4":false). Verified: with a real JSON::MaybeXS 1.003010 first in PERL5LIB, f1de2c9's three files die at compile time (Bareword JSON::MaybeXS::true), and the new ones pass with Cpanel::JSON::XS and with JSON::PP. A lib copy that sends start_after_create as a number now fails the wire check even under Cpanel::JSON::XS. Full suite offline: 63 files, 596 tests, PASS with Cpanel::JSON::XS and with JSON::PP (Cpanel hidden). Only t/integration_cloud.t skipped (live run, HETZNER_TEST_TOKEN unset).
