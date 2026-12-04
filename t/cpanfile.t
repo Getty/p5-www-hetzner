@@ -21,10 +21,14 @@ close $fh;
 # The runtime modules the distribution loads. Both API base URLs are HTTPS
 # only, so LWP::Protocol::https belongs to the transport chain: without it
 # LWP::UserAgent answers 501 and no request ever reaches the API.
+# MooX::Options loads Data::Record and Regexp::Common at run time for the
+# autosplit list options but only recommends them itself.
 my @runtime = qw(
     Moo
     MooX::Cmd
     MooX::Options
+    Data::Record
+    Regexp::Common
     LWP::UserAgent
     LWP::Protocol::https
     JSON::MaybeXS
