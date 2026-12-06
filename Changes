@@ -1,6 +1,8 @@
 Revision history for WWW-Hetzner
 
 {{$NEXT}}
+    - The test suite passes on Windows: the refused-connection test no longer
+      expects the Linux wording of the operating system's error text.
     - The distribution requires perl 5.014. Older perls were never usable: 5.8
       and 5.10 cannot install the required dependencies, and on 5.12 the
       command line tests fail.

@@ -170,10 +170,16 @@ subtest 'refused connection states its reason once' => sub {
     is_hetzner_error($err, 'refused connection');
     is(field($err, q{status}), 500, "LWP's status");
     is(field($err, q{code}), 'transport_error', 'code');
-    my $reason = "Can't connect to 127.0.0.1:$port (Connection refused)";
-    is(field($err, q{api_message}), $reason, 'api_message is the reason');
+    # The reason text comes from the OS and differs per platform and locale
+    # ("Connection refused" on Linux, a WSAECONNREFUSED sentence on Windows).
+    my $message = field($err, q{api_message});
+    my ($os_reason) = $message =~ /\ACan't connect to 127\.0\.0\.1:$port \((.+)\)\z/;
+    ok(defined $os_reason && length $os_reason, 'api_message is the reason')
+        or diag("api_message: $message");
+    $os_reason = '' unless defined $os_reason;
+    my $reason = "Can't connect to 127.0.0.1:$port ($os_reason)";
     is("$err", "Hetzner API error: $reason (500 transport_error)\n", 'whole line');
-    my $count = () = "$err" =~ /Connection refused/g;
+    my $count = () = "$err" =~ /\Q$os_reason\E/g;
     is($count, 1, 'reason appears exactly once');
     unlike("$err", qr/ at \S+ line \d+/, 'no Perl source position');
 };
