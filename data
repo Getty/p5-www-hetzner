@@ -1,0 +1,25 @@
+---
+class: standard
+completed: 2026-12-06T04:21:38Z
+created: 2026-12-06T04:12:38Z
+id: 43
+priority: high
+started: 2026-12-06T04:21:38Z
+status: done
+tags:
+- windows
+- tests
+title: 'Windows: t/ refused-connection test compares the OS text ''Connection refused''
+  literally'
+updated: 2026-12-06T04:21:38Z
+---
+
+Pre-release smoke on Windows (Strawberry 5.42.3, machoke, 2026-12-06). The full log is kept by the hub; the brief names it.
+
+Subtest 'refused connection states its reason once' fails on Windows: got 'Hetzner API error: Can't connect to 127.0.0.1:PORT (No connection could be made because the target machine actively refused it.) (500 transport_error)', expected the same with '(Connection refused)'. The reason text comes from the OS ($! / WSAECONNREFUSED) and differs per platform and locale.
+
+Steps: compare against the platform's own text (e.g. local $! = ECONNREFUSED stringified, or a pattern that accepts any reason) while still checking that the reason appears exactly once and api_message is the reason.
+
+Proof: Linux suite green; the hub reruns Windows.
+
+Ursache: t/error.t verglich den OS-Text 'Connection refused' woertlich; unter Windows liefert WSAECONNREFUSED einen anderen Satz. Fix nur im Test: der Grund wird aus api_message gelesen (Muster Can't connect to 127.0.0.1:PORT (...)), nicht leer; ganze Zeile und genau ein Vorkommen des Grundes bleiben geprueft. Kein lib-Fehler, daher kein Rot-Beweis gegen altes lib (nur der alte Test waere mit Windows-Text rot). Linux: prove -lr t/ 63 Dateien, 596 Tests, PASS. Commit 520ac9c auf ct-1206c. Windows-Gegenlauf: Hub.
