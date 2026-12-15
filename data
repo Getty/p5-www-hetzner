@@ -1,0 +1,29 @@
+---
+class: standard
+completed: 2026-12-15T01:37:19Z
+created: 2026-12-04T09:53:01Z
+id: 42
+priority: medium
+started: 2026-12-12T21:40:19Z
+status: done
+tags:
+- storage
+- bug
+title: 'Storage Box API: send boolean fields as JSON true/false'
+updated: 2026-12-15T01:37:19Z
+---
+
+The Storage Box clients pass Perl 0/1 through verbatim for boolean fields, so the request body carries JSON numbers:
+
+- StorageBoxes: create (access_settings), update_access_settings, change_protection (delete)
+- Subaccounts: create (access_settings), update_access_settings
+
+t/storage_boxes.t and t/storage_box_subaccounts.t assert bodies like {delete => 1} and {ssh_enabled => 1}; under JSON::PP these encode as numbers. The Cloud Servers had the same shape and Hetzner answered invalid_input; Cloud::API::Servers now converts with _json_bool and documents that any Perl true/false, \1/\0 or JSON boolean is accepted.
+
+Done: every boolean field of the Storage Box and Subaccount calls goes out as JSON true/false (same helper and POD wording as Cloud::API::Servers), the tests assert JSON booleans on the wire, Changes entry.
+
+2026-12-15 01:25 Fix in Storage::API::StorageBoxes and ::Subaccounts via Role::JSONBool; covers create access_settings flags, update_access_settings, change_protection delete (all Storage API classes checked: Snapshots, Actions, Types carry no boolean fields). Decision: unknown keys inside access_settings pass through untouched, only the five/six known flags are converted. Tests assert encoded body (wire_flags helper), red against old lib (number:1 vs true). Full suite offline: 63 files, 596 tests, PASS. Tree left uncommitted (worker brief forbids commits); release-manager to commit.
+
+Ready for review: tree commit-ready, not committed.
+
+2026-12-15 01:28 Committed as b9a526f on branch k42
