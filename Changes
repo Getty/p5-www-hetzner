@@ -1,6 +1,11 @@
 Revision history for WWW-Hetzner
 
 {{$NEXT}}
+    - The Storage Box and Subaccount calls send their boolean fields as JSON
+      true and false instead of the numbers 1 and 0: the flags of
+      access_settings on create, update_access_settings on both, and delete
+      on change_protection. Any Perl true or false value, \1 and \0 and JSON
+      booleans are accepted.
     - The test suite passes on Windows: the refused-connection test no longer
       expects the Linux wording of the operating system's error text.
     - The distribution requires perl 5.014. Older perls were never usable: 5.8

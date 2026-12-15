@@ -4,6 +4,7 @@ package WWW::Hetzner::Storage::API::Subaccounts;
 our $VERSION = '0.103';
 
 use Moo;
+with 'WWW::Hetzner::Role::JSONBool';
 use Carp qw(croak);
 use WWW::Hetzner::Storage::Subaccount;
 use namespace::clean;
@@ -38,6 +39,19 @@ with 'WWW::Hetzner::Role::HasActions';
 has '+action_poll_path' => (
     default => sub { '/storage_boxes/actions' },
 );
+
+# Flags of access_settings; the API only takes JSON booleans for them.
+my @ACCESS_FLAGS = qw(reachable_externally readonly samba_enabled ssh_enabled webdav_enabled);
+
+sub _access_settings {
+    my ($settings) = @_;
+    return $settings unless ref $settings eq 'HASH';
+    my %copy = %$settings;
+    for my $flag (@ACCESS_FLAGS) {
+        $copy{$flag} = _json_bool($copy{$flag}) if exists $copy{$flag};
+    }
+    return \%copy;
+}
 
 sub _base_path {
     my ($self) = @_;
@@ -98,6 +112,11 @@ sub get {
 Creates a subaccount. C<home_directory> and C<password> are required. Returns
 a Subaccount with its creation action.
 
+The flags inside C<access_settings> (C<reachable_externally>, C<readonly>,
+C<samba_enabled>, C<ssh_enabled>, C<webdav_enabled>) accept any Perl true or
+false value, C<\1>/C<\0>, or a JSON boolean object; they are always sent as
+JSON C<true>/C<false>.
+
 =cut
 
 sub create {
@@ -113,6 +132,7 @@ sub create {
     for my $field (qw(access_settings description labels name)) {
         $body->{$field} = $params{$field} if exists $params{$field};
     }
+    $body->{access_settings} = _access_settings($body->{access_settings}) if exists $body->{access_settings};
 
     my $result = $self->client->post($self->_base_path, $body);
     return $self->_wrap(
@@ -210,13 +230,18 @@ sub reset_subaccount_password {
 
 Updates subaccount access settings and returns its action.
 
+The boolean options C<reachable_externally>, C<readonly>, C<samba_enabled>,
+C<ssh_enabled> and C<webdav_enabled> accept any Perl true or false value,
+C<\1>/C<\0>, or a JSON boolean object; they are always sent as JSON
+C<true>/C<false>.
+
 =cut
 
 sub update_access_settings {
     my ($self, $id, %params) = @_;
     my $body = {};
     for my $field (qw(reachable_externally readonly samba_enabled ssh_enabled webdav_enabled)) {
-        $body->{$field} = $params{$field} if exists $params{$field};
+        $body->{$field} = _json_bool($params{$field}) if exists $params{$field};
     }
     return $self->_action($id, 'update_access_settings', $body);
 }

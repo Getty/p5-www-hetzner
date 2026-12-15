@@ -17,6 +17,15 @@ sub attempt {
     return ($result, $error // '');
 }
 
+# Reports how each flag was encoded on the wire: the mock hands back the decoded
+# body, in which a JSON number 1 and a JSON true compare equal.
+sub wire_flags {
+    my ($request, $path) = @_;
+    my $node = JSON::MaybeXS::decode_json($request->content);
+    $node = $node->{$_} for @$path;
+    return { map { $_ => (JSON::MaybeXS::is_bool($node->{$_}) ? ($node->{$_} ? "true" : "false") : "number:$node->{$_}") } keys %$node };
+}
+
 sub storage {
     my (%routes) = @_;
     my ($client, $error) = attempt(sub { mock_storage(%routes) });
@@ -119,6 +128,8 @@ subtest 'Storage Box create, update, entity update, and delete follow their resu
     isa_ok($entity_updated, 'WWW::Hetzner::Storage::StorageBox', 'entity update returns an entity');
     is($entity_updated->name, 'entity-renamed', 'entity update sends current name');
 
+    is_deeply(wire_flags($seen[0][3], ["access_settings"]), {ssh_enabled => "true"}, "create sends access_settings flags as JSON booleans");
+
     my $deleted = $boxes->delete(42);
     isa_ok($deleted, 'WWW::Hetzner::Action', 'controller delete returns its Action');
     my $entity_deleted = $entity->delete;
@@ -186,6 +197,16 @@ subtest 'all seven Storage Box action endpoints use documented paths and bodies'
         ['POST', '/storage_boxes/42/actions/enable_snapshot_plan', {max_snapshots => 3, minute => 0, hour => 2, day_of_week => 1, day_of_month => 15}],
         ['POST', '/storage_boxes/42/actions/disable_snapshot_plan', {}],
     ], 'all documented Storage Box actions use their exact endpoint and body');
+    is_deeply(wire_flags($seen[0][3]), {delete => "true"}, "change_protection sends delete as JSON true");
+    is_deeply(wire_flags($seen[3][3]), {
+        reachable_externally => "true", samba_enabled => "true", ssh_enabled => "true",
+        webdav_enabled => "false", zfs_enabled => "true",
+    }, "update_access_settings sends every flag as a JSON boolean");
+    my $off = $boxes->change_protection(42, delete => 0);
+    is_deeply(wire_flags($seen[-1][3]), {delete => "false"}, "change_protection sends delete 0 as JSON false");
+    $boxes->update_access_settings(42, ssh_enabled => \0, samba_enabled => JSON::MaybeXS::false, zfs_enabled => \1);
+    is_deeply(wire_flags($seen[-1][3]), {ssh_enabled => "false", samba_enabled => "false", zfs_enabled => "true"},
+        "\\0, \\1 and JSON booleans are accepted and sent as JSON booleans");
     isa_ok($seen[0][3], 'WWW::Hetzner::HTTPRequest', 'action raw request is available independently of mock decoding');
 };
 

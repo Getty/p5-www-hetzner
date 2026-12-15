@@ -4,6 +4,7 @@ package WWW::Hetzner::Storage::API::StorageBoxes;
 our $VERSION = '0.103';
 
 use Moo;
+with 'WWW::Hetzner::Role::JSONBool';
 use Carp qw(croak);
 use WWW::Hetzner::Storage::StorageBox;
 use namespace::clean;
@@ -36,6 +37,19 @@ with 'WWW::Hetzner::Role::Pagination';
 has '+action_poll_path' => (
     default => sub { '/storage_boxes/actions' },
 );
+
+# Flags of access_settings; the API only takes JSON booleans for them.
+my @ACCESS_FLAGS = qw(reachable_externally samba_enabled ssh_enabled webdav_enabled zfs_enabled);
+
+sub _access_settings {
+    my ($settings) = @_;
+    return $settings unless ref $settings eq 'HASH';
+    my %copy = %$settings;
+    for my $flag (@ACCESS_FLAGS) {
+        $copy{$flag} = _json_bool($copy{$flag}) if exists $copy{$flag};
+    }
+    return \%copy;
+}
 
 sub _wrap {
     my ($self, $data, %extra) = @_;
@@ -116,6 +130,11 @@ sub get_by_name {
 Creates a Storage Box. C<name>, C<location>, C<storage_box_type>, and
 C<password> are required. Returns a Storage Box with its creation C<action>.
 
+The flags inside C<access_settings> (C<reachable_externally>, C<samba_enabled>,
+C<ssh_enabled>, C<webdav_enabled>, C<zfs_enabled>) accept any Perl true or
+false value, C<\1>/C<\0>, or a JSON boolean object; they are always sent as
+JSON C<true>/C<false>.
+
 =cut
 
 sub create {
@@ -134,6 +153,7 @@ sub create {
     for my $field (qw(labels ssh_keys access_settings)) {
         $body->{$field} = $params{$field} if exists $params{$field};
     }
+    $body->{access_settings} = _access_settings($body->{access_settings}) if exists $body->{access_settings};
 
     my $result = $self->client->post('/storage_boxes', $body);
     return $self->_wrap(
@@ -210,12 +230,16 @@ sub _action {
 
 Changes delete protection and returns its action.
 
+The boolean option C<delete> accepts any Perl true or false value,
+C<\1>/C<\0>, or a JSON boolean object; it is always sent as JSON
+C<true>/C<false>.
+
 =cut
 
 sub change_protection {
     my ($self, $id, %params) = @_;
     my $body = {};
-    $body->{delete} = $params{delete} if exists $params{delete};
+    $body->{delete} = _json_bool($params{delete}) if exists $params{delete};
     return $self->_action($id, 'change_protection', $body);
 }
 
@@ -257,13 +281,18 @@ sub reset_password {
 
 Updates access settings and returns its action.
 
+The boolean options C<reachable_externally>, C<samba_enabled>, C<ssh_enabled>,
+C<webdav_enabled> and C<zfs_enabled> accept any Perl true or false value,
+C<\1>/C<\0>, or a JSON boolean object; they are always sent as JSON
+C<true>/C<false>.
+
 =cut
 
 sub update_access_settings {
     my ($self, $id, %params) = @_;
     my $body = {};
     for my $field (qw(reachable_externally samba_enabled ssh_enabled webdav_enabled zfs_enabled)) {
-        $body->{$field} = $params{$field} if exists $params{$field};
+        $body->{$field} = _json_bool($params{$field}) if exists $params{$field};
     }
     return $self->_action($id, 'update_access_settings', $body);
 }

@@ -14,6 +14,15 @@ sub attempt {
     return ($result, $error // '');
 }
 
+# Reports how each flag was encoded on the wire: the mock hands back the decoded
+# body, in which a JSON number 1 and a JSON true compare equal.
+sub wire_flags {
+    my ($request, $path) = @_;
+    my $node = JSON::MaybeXS::decode_json($request->content);
+    $node = $node->{$_} for @$path;
+    return { map { $_ => (JSON::MaybeXS::is_bool($node->{$_}) ? ($node->{$_} ? "true" : "false") : "number:$node->{$_}") } keys %$node };
+}
+
 sub storage {
     my (%routes) = @_;
     my ($client, $error) = attempt(sub { mock_storage(%routes) });
@@ -95,6 +104,8 @@ subtest 'Subaccounts use their Storage Box nested paths for CRUD' => sub {
     isa_ok($entity_updated, 'WWW::Hetzner::Storage::Subaccount', 'subaccount entity update returns entity');
     is($entity_updated->name, 'entity-renamed', 'subaccount entity update sends current name');
 
+    is_deeply(wire_flags($seen[0][3], ["access_settings"]), {ssh_enabled => "true"}, "subaccount create sends access_settings flags as JSON booleans");
+
     my $deleted = $subaccounts->delete(42);
     isa_ok($deleted, 'WWW::Hetzner::Action', 'subaccount delete returns Action');
     my $entity_deleted = $subaccount->delete;
@@ -163,6 +174,13 @@ subtest 'Subaccount actions use documented nested IDs and password remains input
             readonly => 1, reachable_externally => 0, samba_enabled => 0, ssh_enabled => 1, webdav_enabled => 0,
         }],
     ], 'subaccount action endpoints retain both Storage Box and Subaccount IDs');
+    is_deeply(wire_flags($seen[2][3]), {
+        readonly => "true", reachable_externally => "false", samba_enabled => "false",
+        ssh_enabled => "true", webdav_enabled => "false",
+    }, "subaccount update_access_settings sends every flag as a JSON boolean");
+    $subaccounts->update_access_settings(42, ssh_enabled => \0, readonly => JSON::MaybeXS::true);
+    is_deeply(wire_flags($seen[-1][3]), {ssh_enabled => "false", readonly => "true"},
+        "\\0 and JSON booleans are accepted and sent as JSON booleans");
     isa_ok($seen[1][3], 'WWW::Hetzner::HTTPRequest', 'password-reset raw request is available');
     ok(!exists $actions[1]->data->{password}, 'password reset Action does not expose the submitted password');
 };
